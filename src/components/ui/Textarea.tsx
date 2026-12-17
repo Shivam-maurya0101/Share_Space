@@ -10,12 +10,12 @@ export function Textarea({ label, error, id, className, ...props }: Props) {
   const inputId = id ?? props.name
   return (
     <label className="block space-y-1.5" htmlFor={inputId}>
-      <span className="text-sm font-semibold">{label}</span>
+      <span className="text-sm font-medium text-ink">{label}</span>
       <textarea
         id={inputId}
         className={cn(
-          'min-h-28 w-full border-2 border-ink bg-white px-3 py-2 text-sm outline-none',
-          error && 'border-danger',
+          'min-h-28 w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition-colors focus:border-cobalt',
+          error && 'border-danger focus:border-danger',
           className,
         )}
         aria-invalid={Boolean(error)}

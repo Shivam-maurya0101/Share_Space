@@ -1,13 +1,13 @@
 import { cn } from '@/utils/cn'
 
 export function LoadingSkeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse bg-cream', className)} />
+  return <div className={cn('animate-pulse rounded bg-cream', className)} />
 }
 
 export function CardSkeleton() {
   return (
-    <div className="border-2 border-ink bg-white">
-      <LoadingSkeleton className="h-44 w-full" />
+    <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-hard">
+      <LoadingSkeleton className="h-44 w-full rounded-none" />
       <div className="space-y-2 p-4">
         <LoadingSkeleton className="h-5 w-2/3" />
         <LoadingSkeleton className="h-4 w-1/2" />

@@ -1,0 +1,352 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  student
+  owner
+  manager
+  admin
+}
+
+enum ResourceCategoryType {
+  equipment
+  laboratory
+  space
+}
+
+enum ResourceStatus {
+  available
+  in_use
+  unavailable
+  maintenance
+}
+
+enum BookingStatus {
+  pending
+  approved
+  rejected
+  waitlisted
+  active
+  return_pending
+  completed
+  cancelled
+  overdue
+}
+
+enum IncidentSeverity {
+  low
+  medium
+  high
+}
+
+enum IncidentStatus {
+  open
+  reviewing
+  resolved
+}
+
+enum ConditionStage {
+  before
+  after
+}
+
+enum ConditionRating {
+  excellent
+  good
+  fair
+  damaged
+}
+
+enum QrAction {
+  checkin
+  checkout
+}
+
+model Department {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  code      String     @unique
+  createdAt DateTime   @default(now())
+  users     User[]
+  resources Resource[]
+}
+
+model User {
+  id              String            @id @default(cuid())
+  name            String
+  email           String            @unique
+  studentId       String?           @unique
+  departmentName  String
+  departmentId    String?
+  department      Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  role            Role              @default(student)
+  verified        Boolean           @default(false)
+  emailVerified   Boolean           @default(false)
+  suspended       Boolean           @default(false)
+  passwordHash    String
+  verifyToken     String?
+  resetToken      String?
+  resetExpiresAt  DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  sessions        Session[]
+  ownedResources  Resource[]        @relation("ResourceOwner")
+  bookings        Booking[]         @relation("BookingUser")
+  waitlistEntries WaitlistEntry[]
+  trainingRecords TrainingRecord[]
+  conditionReports ConditionReport[]
+  incidents       Incident[]        @relation("IncidentReporter")
+  notifications   Notification[]
+  auditEvents     AuditEvent[]
+
+  @@index([role])
+  @@index([departmentName])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model ResourceCategory {
+  id          String               @id @default(cuid())
+  name        ResourceCategoryType @unique
+  label       String
+  description String
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  resources   Resource[]
+}
+
+model Resource {
+  id                   String               @id @default(cuid())
+  name                 String
+  category             ResourceCategoryType
+  categoryId           String?
+  categoryRef          ResourceCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  type                 String
+  description          String
+  location             String
+  building             String
+  campusZone           String
+  ownerId              String
+  owner                User                 @relation("ResourceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  departmentName       String
+  departmentId         String?
+  department           Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  specs                Json                 @default("{}")
+  eligibility          String[]             @default([])
+  trainingRequired     String[]             @default([])
+  usageInstructions    String
+  deposit              Int?
+  status               ResourceStatus       @default(available)
+  restricted           Boolean              @default(false)
+  bookingDurationHours Int                  @default(2)
+  capacity             Int                  @default(1)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  images               ResourceImage[]
+  availabilityRules    AvailabilityRule[]
+  maintenanceWindows   MaintenanceWindow[]
+  bookings             Booking[]
+  waitlistEntries      WaitlistEntry[]
+  incidents            Incident[]
+
+  @@index([category, status])
+  @@index([ownerId])
+  @@index([campusZone])
+}
+
+model ResourceImage {
+  id         String   @id @default(cuid())
+  resourceId String
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  url        String
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([resourceId])
+}
+
+model AvailabilityRule {
+  id         String   @id @default(cuid())
+  resourceId String
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  dayOfWeek  Int // 0-6
+  startHour  Int // 0-23
+  endHour    Int // 1-24
+  slotHours  Int      @default(2)
+
+  @@unique([resourceId, dayOfWeek])
+}
+
+model MaintenanceWindow {
+  id         String   @id @default(cuid())
+  resourceId String
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  title      String
+  reason     String?
+  startAt    DateTime
+  endAt      DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([resourceId, startAt, endAt])
+}
+
+model Booking {
+  id                 String        @id @default(cuid())
+  reference          String        @unique
+  resourceId         String
+  resource           Resource      @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  userId             String
+  user               User          @relation("BookingUser", fields: [userId], references: [id], onDelete: Restrict)
+  status             BookingStatus @default(pending)
+  startAt            DateTime
+  endAt              DateTime
+  purpose            String
+  eligibilityOk      Boolean       @default(false)
+  approvalNote       String?
+  collectionDeadline DateTime
+  returnDeadline     DateTime
+  checkInAt          DateTime?
+  checkOutAt         DateTime?
+  waitlistPosition   Int?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  qrTokens           QrToken[]
+  conditionReports   ConditionReport[]
+  incidents          Incident[]
+  auditEvents        AuditEvent[]
+
+  @@index([resourceId, status, startAt, endAt])
+  @@index([userId, status])
+}
+
+model WaitlistEntry {
+  id         String   @id @default(cuid())
+  resourceId String
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  position   Int
+  createdAt  DateTime @default(now())
+
+  @@unique([resourceId, userId])
+  @@index([resourceId, position])
+}
+
+model QrToken {
+  id        String    @id @default(cuid())
+  bookingId String
+  booking   Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  token     String    @unique
+  action    QrAction
+  expiresAt DateTime
+  usedAt    DateTime?
+  usedBy    String?
+  createdAt DateTime  @default(now())
+
+  @@index([bookingId])
+  @@index([expiresAt])
+}
+
+model ConditionReport {
+  id          String          @id @default(cuid())
+  bookingId   String
+  booking     Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  stage       ConditionStage
+  rating      ConditionRating
+  notes       String
+  photos      String[]        @default([])
+  submittedBy String
+  userId      String?
+  user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  submittedAt DateTime        @default(now())
+
+  @@unique([bookingId, stage])
+}
+
+model TrainingRecord {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  training   String
+  verifiedBy String
+  verifiedAt DateTime @default(now())
+
+  @@unique([userId, training])
+}
+
+model Incident {
+  id          String           @id @default(cuid())
+  bookingId   String?
+  booking     Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  resourceId  String
+  resource    Resource         @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  reportedBy  String
+  reporter    User             @relation("IncidentReporter", fields: [reportedBy], references: [id], onDelete: Restrict)
+  title       String
+  description String
+  severity    IncidentSeverity @default(medium)
+  status      IncidentStatus   @default(open)
+  photos      String[]         @default([])
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([status, severity])
+  @@index([resourceId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  href      String   @default("/")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read, createdAt])
+}
+
+model AuditEvent {
+  id        String   @id @default(cuid())
+  bookingId String?
+  booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actorUser User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actor     String
+  action    String
+  note      String
+  createdAt DateTime @default(now())
+
+  @@index([bookingId, createdAt])
+}
+
+model Policy {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  category  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

@@ -30,7 +30,7 @@ export function Modal({ open, title, onClose, children, className }: Props) {
     <div className="fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center">
       <button
         type="button"
-        className="absolute inset-0 bg-ink/50"
+        className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
         aria-label="Close dialog"
         onClick={onClose}
       />
@@ -39,15 +39,20 @@ export function Modal({ open, title, onClose, children, className }: Props) {
         aria-modal="true"
         aria-labelledby="modal-title"
         className={cn(
-          'relative z-10 w-full max-w-lg border-2 border-ink bg-paper p-5 shadow-harder',
+          'relative z-10 w-full max-w-lg rounded-xl border border-line bg-surface p-6 shadow-harder',
           className,
         )}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 id="modal-title" className="font-display text-2xl">
+          <h2 id="modal-title" className="font-display text-xl font-semibold">
             {title}
           </h2>
-          <button type="button" onClick={onClose} className="border-2 border-ink bg-white p-1" aria-label="Close">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md border border-line bg-paper p-1.5 text-ink hover:bg-cream"
+            aria-label="Close"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>

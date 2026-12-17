@@ -12,13 +12,13 @@ export function Input({ label, error, hint, trailing, id, className, ...props }:
   const inputId = id ?? props.name
   return (
     <label className="block space-y-1.5" htmlFor={inputId}>
-      <span className="text-sm font-semibold">{label}</span>
+      <span className="text-sm font-medium text-ink">{label}</span>
       <span className="relative block">
         <input
           id={inputId}
           className={cn(
-            'h-11 w-full border-2 border-ink bg-white px-3 text-sm outline-none placeholder:text-ink/40',
-            error && 'border-danger',
+            'h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none transition-colors placeholder:text-ink/40 focus:border-cobalt',
+            error && 'border-danger focus:border-danger',
             trailing && 'pr-10',
             className,
           )}
